@@ -15,7 +15,7 @@ import {
 import { join, dirname } from "node:path";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { binDir, licensePath } from "../utils/datalathe-paths.js";
-import { readInstanceLabel, withInstanceLabel } from "../utils/instance-label.js";
+import { isValidInstanceLabel, readInstanceLabel, withInstanceLabel } from "../utils/instance-label.js";
 
 type Step =
   | "checking-license"
@@ -26,12 +26,13 @@ type Step =
   | "select-directory"
   | "create-license-file"
   | "create-configs"
+  | "instance-label"
   | "confirm"
   | "downloading"
   | "done"
   | "error";
 
-const INPUT_ACTIVE_STEPS: Step[] = ["license-key", "select-directory"];
+const INPUT_ACTIVE_STEPS: Step[] = ["license-key", "select-directory", "instance-label"];
 
 const DEFAULT_DIR = binDir;
 const DEFAULT_LICENSE_PATH = licensePath;
@@ -84,6 +85,8 @@ export function DownloadBinariesScreen({
   const [directory, setDirectory] = useState(DEFAULT_DIR);
   const [createLicenseFile, setCreateLicenseFile] = useState(false);
   const [createConfigs, setCreateConfigs] = useState(false);
+  const [instanceLabel, setInstanceLabel] = useState<string | null>(null);
+  const [labelError, setLabelError] = useState<string | null>(null);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failedStep, setFailedStep] = useState<Step>("license-key");
@@ -187,10 +190,9 @@ export function DownloadBinariesScreen({
       if (createConfigs) {
         const baseDir = dirname(directory);
         const engineConfPath = join(configDir, "engine.conf.json");
-        const existingLabel = await readFile(engineConfPath, "utf-8").then(readInstanceLabel, () => null);
         const engineConf = withInstanceLabel(
           JSON.stringify(defaultEngineConfig(baseDir, configDir)),
-          existingLabel,
+          instanceLabel,
         );
         await writeFile(engineConfPath, engineConf);
 
@@ -343,11 +345,50 @@ export function DownloadBinariesScreen({
               { label: "Yes", value: "yes" },
               { label: "No", value: "no" },
             ]}
-            onChange={(value) => {
+            onChange={async (value) => {
               setCreateConfigs(value === "yes");
-              setStep("confirm");
+              if (value !== "yes") {
+                setInstanceLabel(null);
+                setStep("confirm");
+                return;
+              }
+              setInstanceLabel(
+                await readFile(join(configDir, "engine.conf.json"), "utf-8").then(
+                  readInstanceLabel,
+                  () => null,
+                ),
+              );
+              setLabelError(null);
+              setStep("instance-label");
             }}
           />
+        </Box>
+      )}
+
+      {step === "instance-label" && (
+        <Box flexDirection="column" gap={1}>
+          <Text color={brand.text}>Engine instance label (Enter to skip):</Text>
+          <Text color={brand.muted}>
+            A name the engine sends with its telemetry, to tell engines on one license apart.
+            Needs engine 2.0.4 or later.
+          </Text>
+          <Box>
+            <Text color={brand.violet}>{"❯ "}</Text>
+            <TextInput
+              placeholder="my-laptop"
+              defaultValue={instanceLabel ?? ""}
+              onSubmit={(v) => {
+                const label = v.trim();
+                if (label !== "" && !isValidInstanceLabel(label)) {
+                  setLabelError("Use 1 to 64 letters, digits, '.', '_', ':' or '-'");
+                  return;
+                }
+                setInstanceLabel(label === "" ? null : label);
+                setStep("confirm");
+              }}
+            />
+          </Box>
+          {labelError && <Text color={brand.error}>{labelError}</Text>}
         </Box>
       )}
 
@@ -381,6 +422,12 @@ export function DownloadBinariesScreen({
               <Text color={brand.muted}>Config files  </Text>
               <Text color={brand.text}>{createConfigs ? "Yes" : "No"}</Text>
             </Text>
+            {createConfigs && (
+              <Text>
+                <Text color={brand.muted}>Instance label </Text>
+                <Text color={brand.text}>{instanceLabel ?? "none"}</Text>
+              </Text>
+            )}
           </Box>
           <Box marginTop={1}>
             <MenuSelect
