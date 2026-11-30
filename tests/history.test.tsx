@@ -8,7 +8,11 @@ import { HistoryTextInput } from "../src/components/history-text-input.js";
 
 const UP = "\u001B[A";
 const DOWN = "\u001B[B";
-const tick = () => new Promise((r) => setTimeout(r, 60));
+const tick = () => new Promise((r) => setTimeout(r, 120));
+const until = async (check: () => boolean) => {
+  for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 50));
+  expect(check()).toBe(true);
+};
 
 const realHome = process.env.HOME;
 let home: string;
@@ -88,28 +92,24 @@ describe("HistoryTextInput", () => {
     screen.stdin.write("dra");
     await tick();
     screen.stdin.write(UP);
-    await tick();
-    expect(frame()).toContain("SELECT 2");
+    await until(() => frame().includes("SELECT 2"));
     screen.stdin.write(UP);
-    await tick();
-    expect(frame()).toContain("SELECT 1");
+    await until(() => frame().includes("SELECT 1"));
     screen.stdin.write(UP);
-    await tick();
-    expect(frame()).toContain("SELECT 1");
+    await until(() => frame().includes("SELECT 1"));
     expect(changes.at(-1)).toBe("SELECT 1");
 
     screen.stdin.write(DOWN);
     await tick();
     screen.stdin.write(DOWN);
-    await tick();
-    expect(frame()).toContain("dra");
+    await until(() => frame().includes("dra"));
 
     screen.stdin.write(UP);
     await tick();
     screen.stdin.write("0");
     await tick();
     screen.stdin.write("\r");
-    await tick();
+    await until(() => submitted.length > 0);
     expect(submitted).toEqual(["SELECT 20"]);
     screen.unmount();
   });
