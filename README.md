@@ -30,6 +30,7 @@ On launch, enter your DataLathe engine URL (e.g. `http://localhost:3000`) to con
 - Manage, test, and re-attach saved database connections
 - Download engine and chip-manager binaries
 - Start and stop the local engine and chip-manager in the background (they keep running after the TUI exits)
+- Name the local engine with an instance label (press `l` in Local Services) to tell engines on one license apart; needs engine 2.0.4 or later
 - View query results in a formatted table
 - Tab-completion for file paths
 
