@@ -15,6 +15,7 @@ import {
 import { join, dirname } from "node:path";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { binDir, licensePath } from "../utils/datalathe-paths.js";
+import { readInstanceLabel, withInstanceLabel } from "../utils/instance-label.js";
 
 type Step =
   | "checking-license"
@@ -185,8 +186,13 @@ export function DownloadBinariesScreen({
 
       if (createConfigs) {
         const baseDir = dirname(directory);
-        const engineConf = JSON.stringify(defaultEngineConfig(baseDir, configDir), null, 4);
-        await writeFile(join(configDir, "engine.conf.json"), engineConf + "\n");
+        const engineConfPath = join(configDir, "engine.conf.json");
+        const existingLabel = await readFile(engineConfPath, "utf-8").then(readInstanceLabel, () => null);
+        const engineConf = withInstanceLabel(
+          JSON.stringify(defaultEngineConfig(baseDir, configDir)),
+          existingLabel,
+        );
+        await writeFile(engineConfPath, engineConf);
 
         const chipConf = JSON.stringify(defaultChipConfig(baseDir), null, 4);
         await writeFile(join(configDir, "chip.conf.json"), chipConf + "\n");
