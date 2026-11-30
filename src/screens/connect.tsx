@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { Box, Text, useInput } from "ink";
-import { TextInput, Spinner } from "@inkjs/ui";
+import { Spinner } from "@inkjs/ui";
 import { DatalatheClient } from "@datalathe/client";
 import { AsciiLogo } from "../components/ascii-logo.js";
 import { saveLastUrl } from "../cli.js";
+import { HistoryTextInput } from "../components/history-text-input.js";
+import { loadHistory, recordHistory } from "../utils/history.js";
 import { brand } from "../theme.js";
 import { currentVersion } from "../utils/check-update.js";
 import { useUpdateCheck } from "../hooks/use-update-check.js";
@@ -30,6 +32,7 @@ export function ConnectScreen({ initialUrl, onConnect, onDownload }: ConnectScre
   const [offerLocalStart, setOfferLocalStart] = useState(false);
   const [startingLocal, setStartingLocal] = useState(false);
   const [startProgress, setStartProgress] = useState<string | null>(null);
+  const [urlHistory] = useState(() => loadHistory("urls").filter((u) => u !== initialUrl));
   const update = useUpdateCheck();
   const binaryUpdate = useBinaryUpdateCheck();
 
@@ -58,6 +61,7 @@ export function ConnectScreen({ initialUrl, onConnect, onDownload }: ConnectScre
       });
       await client.getDatabases();
       saveLastUrl(url);
+      recordHistory("urls", url);
       onConnect(client, url);
     } catch (err) {
       setError(
@@ -116,7 +120,8 @@ export function ConnectScreen({ initialUrl, onConnect, onDownload }: ConnectScre
         ) : (
           <Box>
             <Text color={brand.violet}>{"❯ "}</Text>
-            <TextInput
+            <HistoryTextInput
+              history={urlHistory}
               placeholder={initialUrl}
               defaultValue={initialUrl}
               onSubmit={handleSubmit}
@@ -132,7 +137,7 @@ export function ConnectScreen({ initialUrl, onConnect, onDownload }: ConnectScre
           </Text>
         )}
         <Text color={brand.muted} dimColor>
-          Press Enter to connect · d to download binaries
+          Press Enter to connect{urlHistory.length > 0 ? " · ↑↓ earlier URLs" : ""} · d to download binaries
         </Text>
       </Box>
     </Box>
