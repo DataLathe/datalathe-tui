@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Box, Text, useInput } from "ink";
-import { TextInput, Spinner, MultiSelect } from "@inkjs/ui";
+import { Spinner, MultiSelect } from "@inkjs/ui";
 import type { ChipQueryResult } from "@datalathe/client";
 import { useClient } from "../hooks/use-client.js";
 import { useAsync } from "../hooks/use-async.js";
@@ -9,6 +9,8 @@ import { TableView } from "../components/table-view.js";
 import { ErrorDisplay } from "../components/error-display.js";
 import { MenuSelect } from "../components/menu-select.js";
 import { brand } from "../theme.js";
+import { HistoryTextInput } from "../components/history-text-input.js";
+import { loadHistory, recordHistory } from "../utils/history.js";
 import { formatDate, chipLabel, chipHeader, chipDisplayConfig } from "../utils/chip-options.js";
 import { buildTableRefs, appendRef } from "../utils/chip-table-refs.js";
 
@@ -42,6 +44,7 @@ export function RawQueryScreen({ defaultChipIds, onBack, onInputActive, isFocuse
   const [sql, setSql] = useState("");
   const [sqlInputKey, setSqlInputKey] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [queryHistory, setQueryHistory] = useState(() => loadHistory("raw-queries"));
 
   useEffect(() => {
     onInputActive?.(step === "sql");
@@ -50,6 +53,7 @@ export function RawQueryScreen({ defaultChipIds, onBack, onInputActive, isFocuse
 
   const handleExecute = async (rawQuery: string) => {
     if (!rawQuery.trim()) return;
+    setQueryHistory(recordHistory("raw-queries", rawQuery));
     setStep("executing");
     setError(null);
 
@@ -197,8 +201,9 @@ export function RawQueryScreen({ defaultChipIds, onBack, onInputActive, isFocuse
         </Box>
         <Box>
           <Text color={brand.violet}>{"❯ "}</Text>
-          <TextInput
+          <HistoryTextInput
             key={sqlInputKey}
+            history={queryHistory}
             placeholder="SELECT * FROM <catalog>.main.<table> ...  (tab: insert table ref)"
             defaultValue={sql}
             onChange={setSql}
@@ -206,6 +211,9 @@ export function RawQueryScreen({ defaultChipIds, onBack, onInputActive, isFocuse
             isDisabled={pickerOpen}
           />
         </Box>
+        {queryHistory.length > 0 && !pickerOpen && (
+          <Text color={brand.muted} dimColor>↑↓ earlier queries ({queryHistory.length})</Text>
+        )}
         {pickerOpen && (
           <Box
             flexDirection="column"
