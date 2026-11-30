@@ -10,6 +10,7 @@ import {
   logsDir,
   runDir,
 } from "./datalathe-paths.js";
+import { isValidInstanceLabel, readInstanceLabel, withInstanceLabel } from "./instance-label.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -345,4 +346,23 @@ export async function stopServices(): Promise<StopResult[]> {
     results.push(await stopService(def));
   }
   return results;
+}
+
+export async function engineInstanceLabel(): Promise<string | null> {
+  try {
+    return readInstanceLabel(await readFile(engineConfigPath, "utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+/** Writes the label to the engine config; an empty label removes it. */
+export async function setEngineInstanceLabel(label: string): Promise<string | null> {
+  const next = label.trim() === "" ? null : label.trim();
+  if (next !== null && !isValidInstanceLabel(next)) {
+    throw new Error("Use 1 to 64 letters, digits, '.', '_', ':' or '-'");
+  }
+  const config = await readFile(engineConfigPath, "utf-8");
+  await writeFile(engineConfigPath, withInstanceLabel(config, next));
+  return next;
 }

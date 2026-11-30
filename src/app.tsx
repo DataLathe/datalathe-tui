@@ -285,6 +285,7 @@ export function App({ url }: AppProps) {
         return (
           <LocalServicesScreen
             onDownload={() => navigate("download-binaries")}
+            onInputActive={setInputActive}
             isFocused={mainFocused}
           />
         );
