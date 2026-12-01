@@ -4,7 +4,7 @@ Thanks for your interest in contributing! This is the Ink-based terminal UI (`@d
 
 ## Getting set up
 
-You need Node 18 or newer.
+You need Node 20 or newer.
 
 ```bash
 git clone https://github.com/<your-fork>/datalathe-tui.git
@@ -17,6 +17,7 @@ Run the full local check (what CI runs):
 ```bash
 npm run lint     # typecheck (tsc --noEmit)
 npm run build    # tsc
+npm test         # vitest run
 ```
 
 Run the TUI locally against a Datalathe engine:
@@ -29,7 +30,7 @@ The TUI connects to an engine at `http://127.0.0.1:3000` by default.
 
 ## Supported Node versions
 
-Node 18, 20, and 22. CI runs against all three — please make sure your change works on all of them.
+Node 20 and 22. CI runs against both. Make sure your change works on both.
 
 ## Making a change
 
