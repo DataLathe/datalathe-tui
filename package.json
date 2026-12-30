@@ -1,6 +1,6 @@
 {
   "name": "@datalathe/tui",
-  "version": "1.5.0",
+  "version": "1.8.1",
   "description": "DataLathe Terminal UI",
   "type": "module",
   "main": "./dist/cli.js",
@@ -20,7 +20,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@datalathe/client": "1.13.0",
+    "@datalathe/client": "2.3.0",
     "@inkjs/ui": "^2.0.0",
     "ink": "^6.0.0",
     "react": "^19.0.0"
@@ -31,7 +31,7 @@
     "ink-testing-library": "^4.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.5.0",
-    "vitest": "^4.1.7"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.0.0"

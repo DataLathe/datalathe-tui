@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { execSync } from "child_process";
 import { Box, Text, useInput } from "ink";
-import { TextInput, Spinner, MultiSelect } from "@inkjs/ui";
+import { Spinner, MultiSelect } from "@inkjs/ui";
 import { MenuSelect } from "../components/menu-select.js";
 import { DatalatheResultSet } from "@datalathe/client";
 import type { SchemaField, ReportTiming } from "@datalathe/client";
@@ -11,6 +11,8 @@ import { useTerminalSize } from "../hooks/use-terminal-size.js";
 import { TableView } from "../components/table-view.js";
 import { ErrorDisplay } from "../components/error-display.js";
 import { brand } from "../theme.js";
+import { HistoryTextInput } from "../components/history-text-input.js";
+import { loadHistory, recordHistory } from "../utils/history.js";
 import { formatDate, chipLabel, chipHeader, chipDisplayConfig } from "../utils/chip-options.js";
 
 type Step = "select-chips" | "transform-option" | "sql" | "executing" | "results";
@@ -40,6 +42,7 @@ export function QueryScreen({ defaultChipIds, onBack, onInputActive, isFocused }
   const [timing, setTiming] = useState<ReportTiming | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [queryHistory, setQueryHistory] = useState(() => loadHistory("report-queries"));
 
   const copyChipIds = useCallback(() => {
     const json = JSON.stringify(selectedChipIds);
@@ -59,6 +62,7 @@ export function QueryScreen({ defaultChipIds, onBack, onInputActive, isFocused }
 
   const handleExecute = async (rawQuery: string) => {
     if (!rawQuery.trim()) return;
+    setQueryHistory(recordHistory("report-queries", rawQuery));
     setStep("executing");
     setError(null);
     setTransformedQuery(null);
@@ -253,11 +257,15 @@ export function QueryScreen({ defaultChipIds, onBack, onInputActive, isFocused }
           </Box>
           <Box>
             <Text color={brand.violet}>{"❯ "}</Text>
-            <TextInput
+            <HistoryTextInput
+              history={queryHistory}
               placeholder="SELECT * FROM ..."
               onSubmit={handleExecute}
             />
           </Box>
+          {queryHistory.length > 0 && (
+            <Text color={brand.muted} dimColor>↑↓ earlier queries ({queryHistory.length})</Text>
+          )}
         </Box>
         {error && <Text color={brand.error}>{error}</Text>}
       </Box>

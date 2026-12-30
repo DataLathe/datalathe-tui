@@ -1,25 +1,29 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Box, Text, useInput } from "ink";
-import { Spinner } from "@inkjs/ui";
+import { Spinner, TextInput } from "@inkjs/ui";
 import { brand } from "../theme.js";
 import {
   serviceStatus,
   startServices,
   stopServices,
+  engineInstanceLabel,
+  setEngineInstanceLabel,
   type ServiceStatus,
   type StartResult,
   type StopResult,
 } from "../utils/local-services.js";
 
-type Phase = "loading" | "idle" | "starting" | "stopping";
+type Phase = "loading" | "idle" | "starting" | "stopping" | "label";
 
 interface LocalServicesScreenProps {
   onDownload: () => void;
+  onInputActive?: (active: boolean) => void;
   isFocused: boolean;
 }
 
 export function LocalServicesScreen({
   onDownload,
+  onInputActive,
   isFocused,
 }: LocalServicesScreenProps) {
   const [phase, setPhase] = useState<Phase>("loading");
@@ -28,12 +32,20 @@ export function LocalServicesScreen({
   const [startResults, setStartResults] = useState<StartResult[]>([]);
   const [stopResults, setStopResults] = useState<StopResult[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
+  const [labelNotice, setLabelNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    onInputActive?.(phase === "label");
+    return () => onInputActive?.(false);
+  }, [phase, onInputActive]);
 
   const refresh = useCallback(async () => {
     setPhase("loading");
     setError(null);
     try {
       setStatuses(await serviceStatus());
+      setLabel(await engineInstanceLabel());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to read service status");
     }
@@ -73,16 +85,44 @@ export function LocalServicesScreen({
     setPhase("idle");
   };
 
+  const handleLabelSubmit = async (value: string) => {
+    setError(null);
+    setLabelNotice(null);
+    try {
+      const saved = await setEngineInstanceLabel(value);
+      setLabel(saved);
+      const engineRunning = statuses.some((s) => s.name === "engine" && s.reachable);
+      setLabelNotice(
+        `${saved === null ? "Instance label removed" : `Instance label set to ${saved}`}${
+          engineRunning ? " — restart the engine to apply it" : ""
+        }`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save the instance label");
+    }
+    setPhase("idle");
+  };
+
+  const engineHasConfig = statuses.some((s) => s.name === "engine" && s.hasConfig);
   const anyInstalled = statuses.some((s) => s.installed);
   const allInstalled = statuses.length > 0 && statuses.every((s) => s.installed);
 
   useInput(
-    (input) => {
+    (input, key) => {
+      if (phase === "label" && key.escape) {
+        setPhase("idle");
+        return;
+      }
       if (phase !== "idle") return;
       if (input === "s" && anyInstalled) handleStart();
       else if (input === "t") handleStop();
       else if (input === "r") refresh();
       else if (input === "d" && !allInstalled) onDownload();
+      else if (input === "l" && engineHasConfig) {
+        setLabelNotice(null);
+        setError(null);
+        setPhase("label");
+      }
     },
     { isActive: isFocused },
   );
@@ -96,6 +136,26 @@ export function LocalServicesScreen({
       {phase === "loading" && <Spinner label="Checking services..." />}
       {phase === "starting" && <Spinner label={progress ?? "Starting services..."} />}
       {phase === "stopping" && <Spinner label="Stopping services..." />}
+
+      {phase === "label" && (
+        <Box flexDirection="column" gap={1}>
+          <Text color={brand.text}>
+            Engine instance label (Enter to save, empty to remove, Esc to cancel):
+          </Text>
+          <Box>
+            <Text color={brand.violet}>{"❯ "}</Text>
+            <TextInput
+              placeholder="my-laptop"
+              defaultValue={label ?? ""}
+              onSubmit={handleLabelSubmit}
+            />
+          </Box>
+          <Text color={brand.muted}>
+            The engine sends this name with its telemetry so you can tell engines on one license
+            apart. Needs engine 2.0.4 or later.
+          </Text>
+        </Box>
+      )}
 
       {phase === "idle" && (
         <Box flexDirection="column" gap={1}>
@@ -135,6 +195,17 @@ export function LocalServicesScreen({
               </Box>
             ))}
           </Box>
+
+          {engineHasConfig && (
+            <Box>
+              <Text color={brand.text} bold>
+                {"instance label".padEnd(16)}
+              </Text>
+              <Text color={label ? brand.cyan : brand.muted}>{label ?? "not set"}</Text>
+            </Box>
+          )}
+
+          {labelNotice && <Text color={brand.success}>{labelNotice}</Text>}
 
           {!allInstalled && (
             <Text color={brand.muted}>
@@ -176,6 +247,7 @@ export function LocalServicesScreen({
             {anyInstalled && <Text color={brand.muted}>s:start all</Text>}
             <Text color={brand.muted}>t:stop all</Text>
             <Text color={brand.muted}>r:refresh</Text>
+            {engineHasConfig && <Text color={brand.muted}>l:instance label</Text>}
             {!allInstalled && <Text color={brand.muted}>d:download binaries</Text>}
             <Text color={brand.muted}>b:back</Text>
           </Box>
